@@ -81,8 +81,11 @@ def print_report(books: list[Book]) -> None:
     prices = [b.price for b in books]
     print(f"  Total books:     {len(books)}")
     print(f"  Average price:   £{mean(prices):.2f}")
-    print(f"  Cheapest:        £{min(prices):.2f}")
-    print(f"  Most expensive:  £{max(prices):.2f}")
+    # the price alone made you search the CSV to find out which book it was
+    cheapest = min(books, key=lambda b: b.price)
+    priciest = max(books, key=lambda b: b.price)
+    print(f"  Cheapest:        £{cheapest.price:.2f}  {shorten(cheapest.title, 32)}")
+    print(f"  Most expensive:  £{priciest.price:.2f}  {shorten(priciest.title, 32)}")
     print(f"  In stock:        {sum(b.available for b in books)} of {len(books)}")
 
     # rating 0 means the scraper couldn't read the stars, so it stays out of the bars
