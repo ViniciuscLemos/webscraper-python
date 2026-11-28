@@ -251,6 +251,15 @@ class TestArgs(unittest.TestCase):
         self.assertIn("greater than zero", self.refused("--pages", "0"))
         self.assertIn("above --max-price", self.refused("--min-price", "30", "--max-price", "10"))
 
+    def test_limit(self):
+        self.assertIn("--limit must be greater than zero", self.refused("--limit", "0"))
+        with redirect_stdout(StringIO()) as out:
+            self.assertEqual(main.read_args(["--limit", "5"]).limit, 5)
+        self.assertIn("without --sort", out.getvalue())
+        with redirect_stdout(StringIO()) as out:
+            main.read_args(["--limit", "5", "--sort", "price"])
+        self.assertEqual(out.getvalue(), "")
+
     def test_zero_delay_is_fine(self):
         self.assertEqual(main.read_args(["--delay", "0"]).delay, 0)
 

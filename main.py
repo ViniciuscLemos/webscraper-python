@@ -28,6 +28,9 @@ def read_args(argv=None) -> argparse.Namespace:
                         help="only keeps books with this text in the title")
     parser.add_argument("--sort", choices=("price", "stars", "title"),
                         help="order of the books in the CSV/JSON: cheapest, best rated or by title")
+    parser.add_argument("--limit", type=int, metavar="N",
+                        help="keeps only the first N books, after the filters and --sort "
+                             "(with --sort price, the N cheapest)")
     parser.add_argument("--no-db", action="store_true",
                         help="doesn't use PostgreSQL; only exports the files")
     parser.add_argument("--csv", metavar="FILE",
@@ -42,6 +45,11 @@ def read_args(argv=None) -> argparse.Namespace:
         args.csv = "output/books.csv"
     if args.categories < 1 or args.pages < 1:
         parser.error("--categories and --pages must be greater than zero")
+    if args.limit is not None and args.limit < 1:
+        parser.error("--limit must be greater than zero")
+    if args.limit and not args.sort:
+        # without an order, "the first N" would just be whatever was scraped first
+        print("Note: --limit without --sort keeps the first books in the order they were scraped.")
     # a negative delay used to get all the way to time.sleep and crash after the first page
     if args.delay < 0:
         parser.error("--delay can't be negative")
@@ -130,6 +138,9 @@ def main(argv=None) -> int:
                                       min_price=args.min_price)
             print(f"      {before - len(all_books)} book(s) left out by the filters, {len(all_books)} kept.")
         all_books = sort_books(all_books, args.sort)
+        if args.limit and len(all_books) > args.limit:
+            print(f"      Keeping the first {args.limit} of {len(all_books)} ({args.sort or 'scraped'} order).")
+            all_books = all_books[:args.limit]
 
         if args.csv:
             export_csv(all_books, args.csv)

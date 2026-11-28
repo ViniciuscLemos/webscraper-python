@@ -38,6 +38,7 @@ python main.py --no-db --html output/gallery.html
 python main.py --no-db --max-price 20 --min-stars 4 --in-stock   # only cheap, well rated and available
 python main.py --no-db --min-price 40 --max-price 60             # a price range
 python main.py --no-db --sort price                              # cheapest first in the CSV (or stars, title)
+python main.py --no-db --sort stars --limit 10                   # only the 10 best rated
 python main.py --no-db --category Poetry --title love            # only titles with "love" (case doesn't matter)
 ```
 
