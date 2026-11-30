@@ -183,14 +183,39 @@ HTML_PAGE = """<!doctype html>
   .meta {{ display: flex; justify-content: space-between; align-items: baseline; }}
   .stars {{ color: var(--accent); letter-spacing: 1px; }}
   .stock {{ font-size: .75em; }}
+  .filter {{ margin: 16px 0 0; }}
+  .filter input {{ font: inherit; padding: 8px 10px; width: min(100%, 320px); border: 1px solid var(--muted);
+                  border-radius: 6px; background: var(--card); color: var(--text); }}
+  [hidden] {{ display: none !important; }}
 </style>
 </head>
 <body>
 <main>
 <h1>Scraped books</h1>
 <p class="summary">{summary} · from <a href="https://books.toscrape.com">books.toscrape.com</a></p>
+<p class="filter"><label>Filter by title <input type="search" id="filter" autocomplete="off"></label>
+  <span id="shown" role="status"></span></p>
 {sections}
 </main>
+<script>
+  // hides the cards whose title doesn't have the text, and the categories left empty
+  const box = document.getElementById('filter');
+  const shown = document.getElementById('shown');
+  box.addEventListener('input', () => {{
+    const text = box.value.trim().toLowerCase();
+    let count = 0;
+    for (const section of document.querySelectorAll('section')) {{
+      let left = 0;
+      for (const card of section.querySelectorAll('.card')) {{
+        card.hidden = !card.querySelector('.title').textContent.toLowerCase().includes(text);
+        if (!card.hidden) left++;
+      }}
+      section.hidden = left === 0;
+      count += left;
+    }}
+    shown.textContent = text ? ` ${{count}} shown` : '';
+  }});
+</script>
 </body>
 </html>
 """

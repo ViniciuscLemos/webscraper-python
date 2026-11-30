@@ -224,6 +224,9 @@ class TestExport(unittest.TestCase):
         self.assertIn("no cover", text)
         # 5-star books first inside a category
         self.assertLess(text.index(">A<"), text.index("Tags"))
+        # a box to filter the cards by title, working without a server
+        self.assertIn('<input type="search" id="filter"', text)
+        self.assertIn("card.hidden = !card.querySelector('.title')", text)
 
     def test_html_without_books(self):
         path = os.path.join(self.folder.name, "empty.html")

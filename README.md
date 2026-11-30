@@ -58,7 +58,7 @@ Running `python main.py --no-db --category Poetry --category Travel --pages 1`:
 
 ## HTML gallery
 
-`--html` saves a single page with every book as a card: cover, price, stars and whether it's in stock, grouped by category with the best rated first. The covers are linked from the site instead of downloaded, so the file stays small (but needs internet to show them). It also follows the system's dark mode.
+`--html` saves a single page with every book as a card: cover, price, stars and whether it's in stock, grouped by category with the best rated first. The covers are linked from the site instead of downloaded, so the file stays small (but needs internet to show them). A box at the top filters the cards by title as you type, and it also follows the system's dark mode.
 
 ![The HTML gallery with book covers, prices and star ratings](docs/gallery.png)
 
