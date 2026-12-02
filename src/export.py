@@ -68,6 +68,51 @@ def export_json(books: list[Book], path: str) -> None:
         json.dump([asdict(b) for b in books], f, ensure_ascii=False, indent=2)
 
 
+def load_previous(path: str) -> list[dict] | None:
+    """The books of a JSON saved by an earlier run (--json), or None when there's none yet."""
+    if not os.path.exists(path):
+        return None
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    if not isinstance(data, list):
+        raise ValueError(f"{path} isn't a list of books")
+    return [b for b in data if isinstance(b, dict) and "url" in b and "price" in b]
+
+
+def compare(previous: list[dict], books: list[Book]) -> dict:
+    """What changed since the earlier run: prices that went down or up, books that showed
+    up and books that are gone. "Gone" only looks at the categories scraped now, so running
+    with other --category than last time doesn't list a whole shelf as gone."""
+    before = {b["url"]: b for b in previous}
+    now = {b.url: b for b in books}
+    categories = {b.category for b in books}
+    changed = [(b, before[b.url]["price"]) for b in books
+               if b.url in before and round(before[b.url]["price"] - b.price, 2) != 0]
+    return {
+        "cheaper": sorted(((b, old) for b, old in changed if b.price < old), key=lambda c: c[0].price - c[1]),
+        "pricier": sorted(((b, old) for b, old in changed if b.price > old), key=lambda c: c[1] - c[0].price),
+        "new": [b for b in books if b.url not in before],
+        "gone": [b for url, b in before.items() if url not in now and b.get("category") in categories],
+    }
+
+
+def print_changes(changes: dict) -> None:
+    print("\n  Since the last run:")
+    if not any(changes.values()):
+        print("    nothing changed")
+        return
+    for book, old in changes["cheaper"]:
+        print(f"    ↓ £{old:.2f} → £{book.price:.2f}  {shorten(book.title)}")
+    for book, old in changes["pricier"]:
+        print(f"    ↑ £{old:.2f} → £{book.price:.2f}  {shorten(book.title)}")
+    if changes["new"]:
+        print(f"    {len(changes['new'])} new: " + ", ".join(shorten(b.title, 30) for b in changes["new"][:5])
+              + (" ..." if len(changes["new"]) > 5 else ""))
+    if changes["gone"]:
+        print(f"    {len(changes['gone'])} gone: " + ", ".join(shorten(b.get("title", "?"), 30) for b in changes["gone"][:5])
+              + (" ..." if len(changes["gone"]) > 5 else ""))
+
+
 def print_report(books: list[Book]) -> None:
     print(f"\n{'='*50}")
     print("  REPORT OF THE SCRAPED BOOKS")

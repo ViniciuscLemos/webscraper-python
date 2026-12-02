@@ -37,6 +37,9 @@ def read_args(argv=None) -> argparse.Namespace:
                         help="exports the books to a CSV file")
     parser.add_argument("--json", metavar="FILE",
                         help="exports the books to a JSON file")
+    parser.add_argument("--compare", metavar="FILE",
+                        help="a JSON from an earlier run (--json): says which prices went down or up "
+                             "and which books are new or gone. It can be the same file --json writes")
     parser.add_argument("--html", metavar="FILE",
                         help="saves a gallery page with covers, prices and stars")
     args = parser.parse_args(argv)
@@ -128,8 +131,18 @@ def main(argv=None) -> int:
         print(f"\n  Total scraped: {len(all_books)} books")
 
         print("\n[4/4] Saving the data...")
-        from src.export import (export_csv, export_html, export_json, keep_matching, print_report,
-                                remove_duplicates, sort_books)
+        from src.export import (compare, export_csv, export_html, export_json, keep_matching, load_previous,
+                                print_changes, print_report, remove_duplicates, sort_books)
+        previous = None
+        if args.compare:
+            # read before the exports, since --json may be about to write over this same file
+            try:
+                previous = load_previous(args.compare)
+            except (ValueError, OSError) as error:
+                print(f"      Couldn't read {args.compare} to compare: {error}")
+            else:
+                if previous is None:
+                    print(f"      {args.compare} doesn't exist yet, nothing to compare this time.")
         all_books = remove_duplicates(all_books)
         if (args.max_price is not None or args.min_price is not None or args.min_stars
                 or args.in_stock or args.title):
@@ -151,6 +164,9 @@ def main(argv=None) -> int:
         if args.html:
             export_html(all_books, args.html)
             print(f"      Gallery saved to: {args.html}")
+
+        if previous is not None:
+            print_changes(compare(previous, all_books))
 
         if conn is not None:
             from src.database import insert_books, generate_report

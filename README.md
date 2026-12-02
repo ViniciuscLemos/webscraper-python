@@ -34,6 +34,7 @@ Some options:
 python main.py --no-db --categories 2 --pages 1
 python main.py --no-db --category Poetry --category Travel
 python main.py --no-db --json output/books.json
+python main.py --no-db --json output/books.json --compare output/books.json   # prices up or down, new and gone books since the last run
 python main.py --no-db --html output/gallery.html
 python main.py --no-db --max-price 20 --min-stars 4 --in-stock   # only cheap, well rated and available
 python main.py --no-db --min-price 40 --max-price 60             # a price range

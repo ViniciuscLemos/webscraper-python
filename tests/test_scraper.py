@@ -19,7 +19,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 import main  # noqa: E402
 from src import scraper  # noqa: E402
-from src.export import export_csv, export_html, export_json, keep_matching, print_report, remove_duplicates, shorten, sort_books  # noqa: E402
+from src.export import (compare, export_csv, export_html, export_json, keep_matching, load_previous,  # noqa: E402
+                        print_changes, print_report, remove_duplicates, shorten, sort_books)
 from src.scraper import Book  # noqa: E402
 
 
@@ -195,6 +196,35 @@ class TestExport(unittest.TestCase):
         export_json(self.books[:2], path)
         with open(path, encoding="utf-8") as f:
             self.assertEqual(json.load(f)[0]["price"], 10.0)
+
+    def test_compare_with_an_earlier_run(self):
+        path = os.path.join(self.folder.name, "books.json")
+        self.assertIsNone(load_previous(path))
+        export_json([Book("A", 10.0, 5, True, "Travel", "https://x/a"),
+                     Book("B", 20.0, 3, False, "Poetry", "https://x/b"),
+                     Book("C", 5.0, 3, True, "Travel", "https://x/c"),
+                     Book("D", 8.0, 3, True, "Mystery", "https://x/d")], path)
+        now = [Book("A", 7.5, 5, True, "Travel", "https://x/a"),
+               Book("B", 21.0, 3, False, "Poetry", "https://x/b"),
+               Book("E", 9.0, 4, True, "Travel", "https://x/e")]
+        changes = compare(load_previous(path), now)
+        self.assertEqual([(b.title, old) for b, old in changes["cheaper"]], [("A", 10.0)])
+        self.assertEqual([(b.title, old) for b, old in changes["pricier"]], [("B", 20.0)])
+        self.assertEqual([b.title for b in changes["new"]], ["E"])
+        # D is in a category that wasn't scraped this time, so it isn't "gone"
+        self.assertEqual([b["title"] for b in changes["gone"]], ["C"])
+        output = StringIO()
+        with redirect_stdout(output):
+            print_changes(changes)
+        self.assertIn("↓ £10.00 → £7.50  A", output.getvalue())
+        self.assertIn("1 gone: C", output.getvalue())
+        with redirect_stdout(StringIO()) as quiet:
+            print_changes(compare(load_previous(path)[:1], [Book("A", 10.0, 5, True, "Travel", "https://x/a")]))
+        self.assertIn("nothing changed", quiet.getvalue())
+        with open(path, "w", encoding="utf-8") as f:
+            f.write('{"not": "a list"}')
+        with self.assertRaises(ValueError):
+            load_previous(path)
 
     def test_report(self):
         output = StringIO()
