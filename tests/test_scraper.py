@@ -19,8 +19,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 import main  # noqa: E402
 from src import scraper  # noqa: E402
-from src.export import (compare, export_csv, export_html, export_json, keep_matching, load_previous,  # noqa: E402
-                        print_changes, print_report, remove_duplicates, shorten, sort_books)
+from src.export import (compare, export_csv, export_html, export_json, export_markdown,  # noqa: E402
+                        keep_matching, load_previous, print_changes, print_report, remove_duplicates, shorten, sort_books)
 from src.scraper import Book  # noqa: E402
 
 
@@ -196,6 +196,22 @@ class TestExport(unittest.TestCase):
         export_json(self.books[:2], path)
         with open(path, encoding="utf-8") as f:
             self.assertEqual(json.load(f)[0]["price"], 10.0)
+
+    def test_markdown_table(self):
+        path = os.path.join(self.folder.name, "sub", "books.md")
+        books = self.books[:2] + [Book("Tea | Coffee [vol. 2]", 5.5, 0, True, "Food\nand Drink", "https://x/c")]
+        export_markdown(books, path)
+        with open(path, encoding="utf-8") as f:
+            lines = f.read().splitlines()
+        self.assertEqual(lines[0], "| # | Title | Price | Stars | In stock | Category |")
+        self.assertEqual(lines[2], "| 1 | [A](https://x/a) | £10.00 | ★★★★★ | yes | Travel |")
+        self.assertEqual(lines[3], "| 2 | [B](https://x/b) | £20.00 | ★★★ | no | Poetry |")
+        # the | doesn't open a column, the brackets don't break the link, the line break stays out
+        self.assertEqual(lines[4], "| 3 | [Tea \\| Coffee \\[vol. 2\\]](https://x/c) | £5.50 | ? | yes | Food and Drink |")
+        self.assertEqual(len(lines), 5)
+        export_markdown([], path)
+        with open(path, encoding="utf-8") as f:
+            self.assertEqual(f.read(), "No books matched.\n")
 
     def test_compare_with_an_earlier_run(self):
         path = os.path.join(self.folder.name, "books.json")

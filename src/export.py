@@ -1,4 +1,4 @@
-"""Saves the books to CSV/JSON/HTML and shows the summary when there's no database."""
+"""Saves the books to CSV/JSON/HTML/Markdown and shows the summary when there's no database."""
 
 import csv
 import json
@@ -66,6 +66,27 @@ def export_json(books: list[Book], path: str) -> None:
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
         json.dump([asdict(b) for b in books], f, ensure_ascii=False, indent=2)
+
+
+def _md_cell(text: str) -> str:
+    # a | in a title would start a new column, and a line break would end the table
+    return " ".join(text.split()).replace("\\", "\\\\").replace("|", "\\|")
+
+
+def export_markdown(books: list[Book], path: str) -> None:
+    """A table to paste in a GitHub issue, a note or a README: each title links to the book."""
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    lines = ["| # | Title | Price | Stars | In stock | Category |",
+             "|--:|---|--:|---|:-:|---|"]
+    for i, b in enumerate(books, 1):
+        title = _md_cell(b.title).replace("[", "\\[").replace("]", "\\]")
+        stars = "★" * b.rating if b.rating else "?"
+        lines.append(f"| {i} | [{title}]({b.url}) | £{b.price:.2f} | {stars} | {'yes' if b.available else 'no'} "
+                     f"| {_md_cell(b.category)} |")
+    if not books:
+        lines = ["No books matched."]
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join(lines) + "\n")
 
 
 def load_previous(path: str) -> list[dict] | None:

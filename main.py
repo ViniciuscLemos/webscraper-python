@@ -37,6 +37,8 @@ def read_args(argv=None) -> argparse.Namespace:
                         help="exports the books to a CSV file")
     parser.add_argument("--json", metavar="FILE",
                         help="exports the books to a JSON file")
+    parser.add_argument("--md", metavar="FILE",
+                        help="exports the books to a Markdown table, to paste in an issue or a note")
     parser.add_argument("--compare", metavar="FILE",
                         help="a JSON from an earlier run (--json): says which prices went down or up "
                              "and which books are new or gone. It can be the same file --json writes")
@@ -44,7 +46,7 @@ def read_args(argv=None) -> argparse.Namespace:
                         help="saves a gallery page with covers, prices and stars")
     args = parser.parse_args(argv)
 
-    if args.no_db and not (args.csv or args.json or args.html):
+    if args.no_db and not (args.csv or args.json or args.html or args.md):
         args.csv = "output/books.csv"
     if args.categories < 1 or args.pages < 1:
         parser.error("--categories and --pages must be greater than zero")
@@ -131,8 +133,8 @@ def main(argv=None) -> int:
         print(f"\n  Total scraped: {len(all_books)} books")
 
         print("\n[4/4] Saving the data...")
-        from src.export import (compare, export_csv, export_html, export_json, keep_matching, load_previous,
-                                print_changes, print_report, remove_duplicates, sort_books)
+        from src.export import (compare, export_csv, export_html, export_json, export_markdown, keep_matching,
+                                load_previous, print_changes, print_report, remove_duplicates, sort_books)
         previous = None
         if args.compare:
             # read before the exports, since --json may be about to write over this same file
@@ -164,6 +166,9 @@ def main(argv=None) -> int:
         if args.html:
             export_html(all_books, args.html)
             print(f"      Gallery saved to: {args.html}")
+        if args.md:
+            export_markdown(all_books, args.md)
+            print(f"      Markdown table saved to: {args.md}")
 
         if previous is not None:
             print_changes(compare(previous, all_books))
