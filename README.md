@@ -42,11 +42,14 @@ python main.py --no-db --min-price 40 --max-price 60             # a price range
 python main.py --no-db --sort price                              # cheapest first in the CSV (or stars, title)
 python main.py --no-db --sort stars --limit 10                   # only the 10 best rated
 python main.py --no-db --category Poetry --title love            # only titles with "love" (case doesn't matter)
+python main.py --no-db --budget 50                               # the best rated books in stock that fit in £50
 ```
 
 `--category` uses the name shown in the site's menu (case doesn't matter) and can be repeated. A name with a typo gets a suggestion (`Poetyr` -> did you mean Poetry?). Without it, the scraper takes the first categories in the menu.
 
 The CSV is saved with a BOM, so you can open it straight in Excel without the £ turning into a weird character.
+
+`--budget` answers "I have £50, what do I take?": it goes down from 5 stars, cheapest first inside each rating, and adds a book whenever it still fits, then says what's left. It's greedy, like a person in a shop, so it's not always the most stars per pound possible, but the list makes sense when you read it. It runs after the filters, so `--category Poetry --budget 30` stays in Poetry.
 
 Without the database, the report at the end also shows how many books got each star rating, as little bars in the terminal.
 

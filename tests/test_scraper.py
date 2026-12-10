@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 import main  # noqa: E402
 from src import scraper  # noqa: E402
-from src.export import (compare, export_csv, export_html, export_json, export_markdown,  # noqa: E402
+from src.export import (compare, export_csv, export_html, export_json, export_markdown, fit_budget, print_budget,  # noqa: E402
                         keep_matching, load_previous, print_changes, print_report, remove_duplicates, shorten, sort_books)
 from src.scraper import Book  # noqa: E402
 
@@ -242,6 +242,21 @@ class TestExport(unittest.TestCase):
         with self.assertRaises(ValueError):
             load_previous(path)
 
+    def test_budget_takes_the_best_rated_that_fit(self):
+        books = [Book("Five dear", 40.0, 5, True, "Travel", "https://x/1"),
+                 Book("Five cheap", 15.0, 5, True, "Travel", "https://x/2"),
+                 Book("Five gone", 5.0, 5, False, "Travel", "https://x/3"),
+                 Book("Four", 30.0, 4, True, "Poetry", "https://x/4"),
+                 Book("Three", 9.5, 3, True, "Poetry", "https://x/5")]
+        # 15 + 40 = 55, the 4 stars at 30 doesn't fit anymore, the 3 stars at 9.50 does
+        self.assertEqual([b.title for b in fit_budget(books, 65)], ["Five cheap", "Five dear", "Three"])
+        self.assertEqual(fit_budget(books, 5), [])
+        with redirect_stdout(StringIO()) as out:
+            print_budget(fit_budget(books, 65), 65)
+            print_budget([], 5)
+        self.assertIn("3 book(s), £64.50, £0.50 left.", out.getvalue())
+        self.assertIn("no book in stock fits", out.getvalue())
+
     def test_report(self):
         output = StringIO()
         with redirect_stdout(output):
@@ -308,6 +323,10 @@ class TestArgs(unittest.TestCase):
         with redirect_stdout(StringIO()) as out:
             main.read_args(["--limit", "5", "--sort", "price"])
         self.assertEqual(out.getvalue(), "")
+
+    def test_budget_must_be_positive(self):
+        self.assertIn("--budget must be greater than zero", self.refused("--budget", "0"))
+        self.assertEqual(main.read_args(["--budget", "50"]).budget, 50)
 
     def test_zero_delay_is_fine(self):
         self.assertEqual(main.read_args(["--delay", "0"]).delay, 0)

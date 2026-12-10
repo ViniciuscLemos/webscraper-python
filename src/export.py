@@ -180,6 +180,33 @@ def print_report(books: list[Book]) -> None:
     print(f"\n{'='*50}")
 
 
+def fit_budget(books: list[Book], budget: float) -> list[Book]:
+    """The best rated books in stock that fit together in the budget.
+
+    Greedy on purpose: goes down from 5 stars, cheapest first inside each rating, and takes
+    a book whenever it still fits. Not the most stars per pound in theory, but it's what a
+    person would do in the shop, and the list reads the same way.
+    """
+    left = budget
+    picks = []
+    for book in sorted((b for b in books if b.available), key=SORTS["stars"]):
+        if book.price <= left + 1e-9:
+            picks.append(book)
+            left -= book.price
+    return picks
+
+
+def print_budget(picks: list[Book], budget: float) -> None:
+    print(f"\n  With £{budget:.2f}:")
+    if not picks:
+        print("  no book in stock fits.")
+        return
+    for b in picks:
+        print(f"  {'★' * b.rating:<5} £{b.price:>6.2f}  {shorten(b.title)}")
+    spent = sum(b.price for b in picks)
+    print(f"  {len(picks)} book(s), £{spent:.2f}, £{budget - spent:.2f} left.")
+
+
 def export_html(books: list[Book], path: str) -> None:
     """A single page with every book as a card (cover, price, stars), grouped by category.
 

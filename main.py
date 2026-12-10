@@ -31,6 +31,8 @@ def read_args(argv=None) -> argparse.Namespace:
     parser.add_argument("--limit", type=int, metavar="N",
                         help="keeps only the first N books, after the filters and --sort "
                              "(with --sort price, the N cheapest)")
+    parser.add_argument("--budget", type=float, metavar="POUNDS",
+                        help="at the end, the best rated books in stock that fit together in this much money")
     parser.add_argument("--no-db", action="store_true",
                         help="doesn't use PostgreSQL; only exports the files")
     parser.add_argument("--csv", metavar="FILE",
@@ -58,6 +60,8 @@ def read_args(argv=None) -> argparse.Namespace:
     # a negative delay used to get all the way to time.sleep and crash after the first page
     if args.delay < 0:
         parser.error("--delay can't be negative")
+    if args.budget is not None and args.budget <= 0:
+        parser.error("--budget must be greater than zero")
     if args.max_price is not None and args.max_price < 0:
         parser.error("--max-price can't be negative")
     if args.min_price is not None and args.max_price is not None and args.min_price > args.max_price:
@@ -133,8 +137,9 @@ def main(argv=None) -> int:
         print(f"\n  Total scraped: {len(all_books)} books")
 
         print("\n[4/4] Saving the data...")
-        from src.export import (compare, export_csv, export_html, export_json, export_markdown, keep_matching,
-                                load_previous, print_changes, print_report, remove_duplicates, sort_books)
+        from src.export import (compare, export_csv, export_html, export_json, export_markdown, fit_budget,
+                                keep_matching, load_previous, print_budget, print_changes, print_report,
+                                remove_duplicates, sort_books)
         previous = None
         if args.compare:
             # read before the exports, since --json may be about to write over this same file
@@ -180,6 +185,8 @@ def main(argv=None) -> int:
             generate_report(conn)
         else:
             print_report(all_books)
+        if args.budget:
+            print_budget(fit_budget(all_books, args.budget), args.budget)
     finally:
         if conn is not None:
             conn.close()
