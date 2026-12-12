@@ -328,6 +328,25 @@ class TestArgs(unittest.TestCase):
         self.assertIn("--budget must be greater than zero", self.refused("--budget", "0"))
         self.assertEqual(main.read_args(["--budget", "50"]).budget, 50)
 
+    def test_list_categories_prints_them_and_stops(self):
+        site = [("Travel", "u1"), ("Mystery", "u2"), ("Historical Fiction", "u3"), ("Poetry", "u4")]
+        with mock.patch.object(main, "get_categories", return_value=site) as get, \
+                mock.patch.object(main, "scrape_category") as scrape, redirect_stdout(StringIO()) as out:
+            self.assertEqual(main.main(["--list-categories"]), 0)
+        get.assert_called_once()
+        scrape.assert_not_called()
+        self.assertIn("4 categories", out.getvalue())
+        self.assertIn("Historical Fiction", out.getvalue())
+        with mock.patch.object(main, "get_categories", return_value=[]), redirect_stdout(StringIO()) as out:
+            self.assertEqual(main.main(["--list-categories"]), 1)
+
+    def test_columns_fill_top_to_bottom(self):
+        names = ["Art", "Crime", "Fantasy", "Horror", "Poetry"]
+        # 9 wide each, two fit in 20: three rows, read down the first column first
+        self.assertEqual(main.columns(names, width=20), "Art      Horror\nCrime    Poetry\nFantasy")
+        self.assertEqual(main.columns(["Travel"], width=5), "Travel")
+        self.assertEqual(main.columns([]), "")
+
     def test_zero_delay_is_fine(self):
         self.assertEqual(main.read_args(["--delay", "0"]).delay, 0)
 

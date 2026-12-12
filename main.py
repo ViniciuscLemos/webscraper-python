@@ -33,6 +33,8 @@ def read_args(argv=None) -> argparse.Namespace:
                              "(with --sort price, the N cheapest)")
     parser.add_argument("--budget", type=float, metavar="POUNDS",
                         help="at the end, the best rated books in stock that fit together in this much money")
+    parser.add_argument("--list-categories", action="store_true",
+                        help="prints every category on the site, to use with --category, and stops")
     parser.add_argument("--no-db", action="store_true",
                         help="doesn't use PostgreSQL; only exports the files")
     parser.add_argument("--csv", metavar="FILE",
@@ -69,6 +71,32 @@ def read_args(argv=None) -> argparse.Namespace:
     return args
 
 
+def columns(names: list[str], width: int = 78) -> str:
+    """The names in as many columns as fit in `width`, filled top to bottom like `ls`."""
+    if not names:
+        return ""
+    cell = max(len(n) for n in names) + 2
+    per_row = max(1, width // cell)
+    rows = -(-len(names) // per_row)
+    lines = []
+    for r in range(rows):
+        row = [names[c * rows + r] for c in range(per_row) if c * rows + r < len(names)]
+        lines.append("".join(name.ljust(cell) for name in row).rstrip())
+    return "\n".join(lines)
+
+
+def list_categories() -> int:
+    # one request and nothing else: no database, no scraping
+    names = [name for name, _ in get_categories(max_categories=1000)]
+    if not names:
+        print("Couldn't get the categories. Check your internet connection.")
+        return 1
+    print(f"{len(names)} categories on books.toscrape.com:\n")
+    print(columns(names))
+    print('\nUse them with --category, e.g. --category "Science Fiction" (case doesn\'t matter).')
+    return 0
+
+
 def main(argv=None) -> int:
     # On Windows, with the output redirected to a file (python main.py > log.txt),
     # Python uses cp1252 and breaks on the ★ and £ in the report
@@ -76,6 +104,8 @@ def main(argv=None) -> int:
         sys.stdout.reconfigure(encoding="utf-8")
 
     args = read_args(argv)
+    if args.list_categories:
+        return list_categories()
 
     print("=" * 50)
     print("  BOOK WEB SCRAPER")

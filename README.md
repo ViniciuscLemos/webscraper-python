@@ -45,7 +45,7 @@ python main.py --no-db --category Poetry --title love            # only titles w
 python main.py --no-db --budget 50                               # the best rated books in stock that fit in £50
 ```
 
-`--category` uses the name shown in the site's menu (case doesn't matter) and can be repeated. A name with a typo gets a suggestion (`Poetyr` -> did you mean Poetry?). Without it, the scraper takes the first categories in the menu.
+`--category` uses the name shown in the site's menu (case doesn't matter) and can be repeated. A name with a typo gets a suggestion (`Poetyr` -> did you mean Poetry?). Without it, the scraper takes the first categories in the menu. `python main.py --list-categories` prints all 50 names in columns and stops, so there's no need to open the site to find out if it's "Sci-Fi" or "Science Fiction" (it's the second).
 
 The CSV is saved with a BOM, so you can open it straight in Excel without the £ turning into a weird character.
 
