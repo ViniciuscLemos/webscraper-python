@@ -171,6 +171,13 @@ def print_report(books: list[Book]) -> None:
     for category, items in sorted(by_category.items(), key=lambda kv: -len(kv[1])):
         print(f"  {category:<23} {len(items):>8} {f'£{mean(items):.2f}':>12}")
 
+    picks = best_by_category(books)
+    if len(picks) > 1:
+        # one book to start with in each category, so a reader doesn't have to dig in the CSV
+        print("\n  Best pick in each category (in stock, most stars, then cheapest):")
+        for category, b in picks.items():
+            print(f"  {shorten(category, 20):<21} {'★' * b.rating:<5} £{b.price:>6.2f}  {shorten(b.title, 32)}")
+
     best = sorted((b for b in books if b.rating == 5), key=lambda b: b.price)[:5]
     if best:
         print("\n  Top 5 cheapest with 5 stars:")
@@ -178,6 +185,22 @@ def print_report(books: list[Book]) -> None:
             print(f"  {i}. {'★'*b.rating} £{b.price:.2f} - {shorten(b.title)}")
 
     print(f"\n{'='*50}")
+
+
+def best_by_category(books: list[Book]) -> dict[str, Book]:
+    """For each category, the in-stock book with the most stars, the cheapest one on a tie.
+
+    Categories with nothing in stock are left out, since there's nothing to buy there.
+    The order follows the categories as they were scraped.
+    """
+    picks: dict[str, Book] = {}
+    for book in books:
+        if not book.available:
+            continue
+        current = picks.get(book.category)
+        if current is None or SORTS["stars"](book) < SORTS["stars"](current):
+            picks[book.category] = book
+    return picks
 
 
 def fit_budget(books: list[Book], budget: float) -> list[Book]:

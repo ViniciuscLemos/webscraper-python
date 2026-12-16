@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 import main  # noqa: E402
 from src import scraper  # noqa: E402
-from src.export import (compare, export_csv, export_html, export_json, export_markdown, fit_budget, print_budget,  # noqa: E402
+from src.export import (best_by_category, compare, export_csv, export_html, export_json, export_markdown, fit_budget, print_budget,  # noqa: E402
                         keep_matching, load_previous, print_changes, print_report, remove_duplicates, shorten, sort_books)
 from src.scraper import Book  # noqa: E402
 
@@ -256,6 +256,25 @@ class TestExport(unittest.TestCase):
             print_budget([], 5)
         self.assertIn("3 book(s), £64.50, £0.50 left.", out.getvalue())
         self.assertIn("no book in stock fits", out.getvalue())
+
+    def test_best_pick_in_each_category(self):
+        books = [Book("Poem dear", 30.0, 5, True, "Poetry", "https://x/1"),
+                 Book("Poem cheap", 12.0, 5, True, "Poetry", "https://x/2"),
+                 Book("Poem gone", 5.0, 5, False, "Poetry", "https://x/3"),
+                 Book("Trip", 8.0, 2, True, "Travel", "https://x/4"),
+                 Book("Trip four", 40.0, 4, True, "Travel", "https://x/5"),
+                 Book("Sold out", 9.0, 5, False, "Mystery", "https://x/6")]
+        picks = best_by_category(books)
+        # stars come before price, and a category with nothing in stock has no pick
+        self.assertEqual({c: b.title for c, b in picks.items()}, {"Poetry": "Poem cheap", "Travel": "Trip four"})
+        with redirect_stdout(StringIO()) as out:
+            print_report(books)
+        self.assertIn("Best pick in each category", out.getvalue())
+        self.assertIn("Poetry                ★★★★★ £ 12.00  Poem cheap", out.getvalue())
+        # a single category is already the whole report, no need for the section
+        with redirect_stdout(StringIO()) as out:
+            print_report(books[:2])
+        self.assertNotIn("Best pick", out.getvalue())
 
     def test_report(self):
         output = StringIO()
