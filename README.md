@@ -43,6 +43,7 @@ python main.py --no-db --sort price                              # cheapest firs
 python main.py --no-db --sort stars --limit 10                   # only the 10 best rated
 python main.py --no-db --category Poetry --title love            # only titles with "love" (case doesn't matter)
 python main.py --no-db --budget 50                               # the best rated books in stock that fit in £50
+python main.py --no-db --category Poetry --watch watch.txt     # says which books from your list are at your price
 ```
 
 `--category` uses the name shown in the site's menu (case doesn't matter) and can be repeated. A name with a typo gets a suggestion (`Poetyr` -> did you mean Poetry?). Without it, the scraper takes the first categories in the menu. `python main.py --list-categories` prints all 50 names in columns and stops, so there's no need to open the site to find out if it's "Sci-Fi" or "Science Fiction" (it's the second).
@@ -50,6 +51,17 @@ python main.py --no-db --budget 50                               # the best rate
 The CSV is saved with a BOM, so you can open it straight in Excel without the £ turning into a weird character.
 
 `--budget` answers "I have £50, what do I take?": it goes down from 5 stars, cheapest first inside each rating, and adds a book whenever it still fits, then says what's left. It's greedy, like a person in a shop, so it's not always the most stars per pound possible, but the list makes sense when you read it. It runs after the filters, so `--category Poetry --budget 30` stays in Poetry.
+
+`--watch` takes a text file with the books you're waiting to get cheaper, one per line as `title | top price` (a piece of the title is enough, and `£20` or `20,00` both work). At the end it says which ones are at that price or below, how far above it the others are, and which ones didn't come up in the categories scraped. A line without a price just shows the current one, and `#` starts a comment:
+
+```
+# christmas
+yeats | 20
+Sapiens | 50
+dune
+```
+
+The list is checked before the filters, so `--max-price 10` doesn't hide a book you're watching.
 
 Without the database, the report at the end also shows how many books got each star rating, as little bars in the terminal. With more than one category it also names one book to start with in each: the one in stock with the most stars, the cheapest on a tie (*Poetry ★★★★★ £15.42 The Collected Poems of W.B. Yeats*). A category where everything is sold out is left out of that list.
 

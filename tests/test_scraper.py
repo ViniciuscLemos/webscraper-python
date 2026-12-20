@@ -19,8 +19,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 import main  # noqa: E402
 from src import scraper  # noqa: E402
-from src.export import (best_by_category, compare, export_csv, export_html, export_json, export_markdown, fit_budget, print_budget,  # noqa: E402
-                        keep_matching, load_previous, print_changes, print_report, remove_duplicates, shorten, sort_books)
+from src.export import (best_by_category, check_watchlist, compare, export_csv, export_html, export_json, export_markdown, fit_budget, print_budget,  # noqa: E402
+                        keep_matching, load_previous, load_watchlist, print_changes, print_watchlist, print_report, remove_duplicates, shorten, sort_books)
 from src.scraper import Book  # noqa: E402
 
 
@@ -256,6 +256,37 @@ class TestExport(unittest.TestCase):
             print_budget([], 5)
         self.assertIn("3 book(s), £64.50, £0.50 left.", out.getvalue())
         self.assertIn("no book in stock fits", out.getvalue())
+
+    def test_watch_list(self):
+        path = os.path.join(self.folder.name, "watch.txt")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("# books I want\n\nyeats | £20\nSapiens|50,00\nDune\njust looking\n")
+        watch = load_watchlist(path)
+        self.assertEqual(watch, [("yeats", 20.0), ("Sapiens", 50.0), ("Dune", None), ("just looking", None)])
+
+        books = [Book("The Collected Poems of W.B. Yeats", 15.42, 5, True, "Poetry", "https://x/1"),
+                 Book("Sapiens: A Brief History", 54.23, 5, False, "History", "https://x/2"),
+                 Book("Dune", 30.0, 4, True, "Sci-Fi", "https://x/3"),
+                 Book("Dune (old cover)", 12.0, 4, True, "Sci-Fi", "https://x/4")]
+        checked = check_watchlist(watch, books)
+        # the cheapest of the books that match
+        self.assertEqual([b.url if b else None for _, _, b in checked],
+                         ["https://x/1", "https://x/2", "https://x/4", None])
+        with redirect_stdout(StringIO()) as out:
+            print_watchlist(checked)
+        text = out.getvalue()
+        self.assertIn("✓  £15.42  The Collected Poems of W.B. Yeats (at or below £20.00)", text)
+        self.assertIn("£4.23 above £50.00), sold out", text)
+        self.assertIn("·  £12.00  Dune (old cover)\n", text)
+        self.assertIn('"just looking" didn\'t come up', text)
+        self.assertIn("1 book(s) at the price you wanted.", text)
+
+    def test_watch_list_with_a_bad_price(self):
+        path = os.path.join(self.folder.name, "watch.txt")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("Dune | 20\nSapiens | cheap\n")
+        with self.assertRaisesRegex(ValueError, "line 2: 'cheap'"):
+            load_watchlist(path)
 
     def test_best_pick_in_each_category(self):
         books = [Book("Poem dear", 30.0, 5, True, "Poetry", "https://x/1"),

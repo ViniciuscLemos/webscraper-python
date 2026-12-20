@@ -33,6 +33,9 @@ def read_args(argv=None) -> argparse.Namespace:
                              "(with --sort price, the N cheapest)")
     parser.add_argument("--budget", type=float, metavar="POUNDS",
                         help="at the end, the best rated books in stock that fit together in this much money")
+    parser.add_argument("--watch", metavar="FILE",
+                        help="a text file with books you want, one per line as \"title | top price\": "
+                             "at the end, says which ones are at that price or below")
     parser.add_argument("--list-categories", action="store_true",
                         help="prints every category on the site, to use with --category, and stops")
     parser.add_argument("--no-db", action="store_true",
@@ -168,8 +171,14 @@ def main(argv=None) -> int:
 
         print("\n[4/4] Saving the data...")
         from src.export import (compare, export_csv, export_html, export_json, export_markdown, fit_budget,
-                                keep_matching, load_previous, print_budget, print_changes, print_report,
-                                remove_duplicates, sort_books)
+                                check_watchlist, keep_matching, load_previous, load_watchlist, print_budget,
+                                print_changes, print_report, print_watchlist, remove_duplicates, sort_books)
+        watch = None
+        if args.watch:
+            try:
+                watch = load_watchlist(args.watch)
+            except (ValueError, OSError) as error:
+                print(f"      Couldn't read the watch list {args.watch}: {error}")
         previous = None
         if args.compare:
             # read before the exports, since --json may be about to write over this same file
@@ -181,6 +190,8 @@ def main(argv=None) -> int:
                 if previous is None:
                     print(f"      {args.compare} doesn't exist yet, nothing to compare this time.")
         all_books = remove_duplicates(all_books)
+        # checked before the filters, a book you're watching shouldn't vanish because of --max-price
+        watched = check_watchlist(watch, all_books) if watch else None
         if (args.max_price is not None or args.min_price is not None or args.min_stars
                 or args.in_stock or args.title):
             before = len(all_books)
@@ -217,6 +228,8 @@ def main(argv=None) -> int:
             print_report(all_books)
         if args.budget:
             print_budget(fit_budget(all_books, args.budget), args.budget)
+        if watched:
+            print_watchlist(watched)
     finally:
         if conn is not None:
             conn.close()

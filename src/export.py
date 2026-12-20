@@ -230,6 +230,58 @@ def print_budget(picks: list[Book], budget: float) -> None:
     print(f"  {len(picks)} book(s), £{spent:.2f}, £{budget - spent:.2f} left.")
 
 
+def load_watchlist(path: str) -> list[tuple[str, float | None]]:
+    """Reads a watch list: one book per line, "title | top price" or just the title.
+
+    The title can be a piece of it (case doesn't matter). Blank lines and lines starting
+    with # are skipped. A price that isn't a number raises ValueError with the line number.
+    """
+    watch = []
+    with open(path, encoding="utf-8-sig") as f:
+        for number, line in enumerate(f, 1):
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            title, _, price = line.partition("|")
+            title, price = title.strip(), price.strip().lstrip("£").replace(",", ".")
+            if not title:
+                raise ValueError(f"line {number} has a price but no title")
+            try:
+                top = float(price) if price else None
+            except ValueError:
+                raise ValueError(f"line {number}: '{price}' isn't a price") from None
+            watch.append((title, top))
+    return watch
+
+
+def check_watchlist(watch: list[tuple[str, float | None]],
+                    books: list[Book]) -> list[tuple[str, float | None, Book | None]]:
+    """For each watched title, the cheapest book whose title has it (or None if none came up)."""
+    result = []
+    for text, top in watch:
+        found = [b for b in books if text.lower() in b.title.lower()]
+        result.append((text, top, min(found, key=lambda b: b.price) if found else None))
+    return result
+
+
+def print_watchlist(checked: list[tuple[str, float | None, Book | None]]) -> None:
+    print("\n  Watch list:")
+    for text, top, book in checked:
+        if book is None:
+            print(f"  ?  \"{text}\" didn't come up in the categories scraped this time")
+            continue
+        stock = "" if book.available else ", sold out"
+        if top is None:
+            print(f"  ·  £{book.price:.2f}  {shorten(book.title)}{stock}")
+        elif book.price <= top + 1e-9:
+            print(f"  ✓  £{book.price:.2f}  {shorten(book.title)} (at or below £{top:.2f}){stock}")
+        else:
+            print(f"  ·  £{book.price:.2f}  {shorten(book.title)} (£{book.price - top:.2f} above £{top:.2f}){stock}")
+    hits = sum(1 for _, top, b in checked if b and top is not None and b.price <= top + 1e-9)
+    if hits:
+        print(f"  {hits} book(s) at the price you wanted.")
+
+
 def export_html(books: list[Book], path: str) -> None:
     """A single page with every book as a card (cover, price, stars), grouped by category.
 
