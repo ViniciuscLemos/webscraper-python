@@ -314,7 +314,8 @@ def _card(book: Book) -> str:
              else '<div class="no-cover">no cover</div>')
     stock = "in stock" if book.available else "out of stock"
     return (
-        f'<a class="card{"" if book.available else " out"}" href="{escape(book.url)}">{cover}'
+        f'<a class="card{"" if book.available else " out"}" href="{escape(book.url)}"'
+        f' data-price="{book.price:.2f}" data-stars="{book.rating}">{cover}'
         f'<span class="title">{escape(book.title)}</span>'
         f'<span class="meta"><b>£{book.price:.2f}</b>'
         f'<span class="stars" aria-label="{book.rating} of 5 stars">{stars}</span></span>'
@@ -351,9 +352,9 @@ HTML_PAGE = """<!doctype html>
   .meta {{ display: flex; justify-content: space-between; align-items: baseline; }}
   .stars {{ color: var(--accent); letter-spacing: 1px; }}
   .stock {{ font-size: .75em; }}
-  .filter {{ margin: 16px 0 0; }}
-  .filter input {{ font: inherit; padding: 8px 10px; width: min(100%, 320px); border: 1px solid var(--muted);
-                  border-radius: 6px; background: var(--card); color: var(--text); }}
+  .filter {{ margin: 16px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }}
+  .filter [type=search], .filter select {{ font: inherit; padding: 8px 10px; max-width: 100%; box-sizing: border-box;
+                  border: 1px solid var(--muted); border-radius: 6px; background: var(--card); color: var(--text); }}
   [hidden] {{ display: none !important; }}
 </style>
 </head>
@@ -362,26 +363,48 @@ HTML_PAGE = """<!doctype html>
 <h1>Scraped books</h1>
 <p class="summary">{summary} · from <a href="https://books.toscrape.com">books.toscrape.com</a></p>
 <p class="filter"><label>Filter by title <input type="search" id="filter" autocomplete="off"></label>
+  <label>Order <select id="order" autocomplete="off">
+    <option value="stars">best rated</option>
+    <option value="price">cheapest</option>
+    <option value="title">title</option>
+  </select></label>
+  <label><input type="checkbox" id="stock" autocomplete="off"> only in stock</label>
   <span id="shown" role="status"></span></p>
 {sections}
 </main>
 <script>
-  // hides the cards whose title doesn't have the text, and the categories left empty
+  // hides the cards that don't match the title or the stock box, and the categories left empty
   const box = document.getElementById('filter');
   const shown = document.getElementById('shown');
-  box.addEventListener('input', () => {{
+  const stock = document.getElementById('stock');
+  const order = document.getElementById('order');
+  const title = card => card.querySelector('.title').textContent;
+  const orders = {{
+    stars: (a, b) => b.dataset.stars - a.dataset.stars || a.dataset.price - b.dataset.price,
+    price: (a, b) => a.dataset.price - b.dataset.price || b.dataset.stars - a.dataset.stars,
+    title: (a, b) => title(a).localeCompare(title(b)),
+  }};
+  function filter() {{
     const text = box.value.trim().toLowerCase();
     let count = 0;
     for (const section of document.querySelectorAll('section')) {{
       let left = 0;
       for (const card of section.querySelectorAll('.card')) {{
-        card.hidden = !card.querySelector('.title').textContent.toLowerCase().includes(text);
+        card.hidden = !title(card).toLowerCase().includes(text) || (stock.checked && card.matches('.out'));
         if (!card.hidden) left++;
       }}
       section.hidden = left === 0;
       count += left;
     }}
-    shown.textContent = text ? ` ${{count}} shown` : '';
+    shown.textContent = text || stock.checked ? `${{count}} shown` : '';
+  }}
+  box.addEventListener('input', filter);
+  stock.addEventListener('change', filter);
+  // the order changes inside each category, the categories stay where they are
+  order.addEventListener('change', () => {{
+    for (const grid of document.querySelectorAll('.grid')) {{
+      grid.append(...[...grid.children].sort(orders[order.value]));
+    }}
   }});
 </script>
 </body>

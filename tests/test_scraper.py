@@ -337,7 +337,11 @@ class TestExport(unittest.TestCase):
         self.assertLess(text.index(">A<"), text.index("Tags"))
         # a box to filter the cards by title, working without a server
         self.assertIn('<input type="search" id="filter"', text)
-        self.assertIn("card.hidden = !card.querySelector('.title')", text)
+        self.assertIn("card.hidden = !title(card)", text)
+        # the order and stock boxes read these from the cards
+        self.assertIn('<select id="order"', text)
+        self.assertIn('<input type="checkbox" id="stock"', text)
+        self.assertIn('data-price="5.50" data-stars="0"', text)
 
     def test_html_without_books(self):
         path = os.path.join(self.folder.name, "empty.html")
