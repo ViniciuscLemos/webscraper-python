@@ -54,6 +54,9 @@ class Book:
     category: str
     url: str
     cover: str = ""  # image URL, only used by the HTML gallery
+    # these two are only on the book's own page, so they stay empty without --details
+    copies: Optional[int] = None
+    description: str = ""
 
 
 def get_page(url: str) -> Optional[BeautifulSoup]:
@@ -133,6 +136,35 @@ def scrape_category(category_url: str, category_name: str,
 
     print(f"  Total scraped: {len(all_books)} books")
     return all_books
+
+
+def extract_details(soup: BeautifulSoup) -> tuple[Optional[int], str]:
+    """Copies left and description from a book's own page.
+
+    The category page only says "In stock", here it's "In stock (22 available)".
+    """
+    stock = soup.select_one(".product_main .availability")
+    number = re.search(r"\((\d+) available\)", stock.text) if stock else None
+    # the description is the paragraph right after its heading, and a few books don't have one
+    heading = soup.find(id="product_description")
+    text = heading.find_next_sibling("p") if heading else None
+    # the site cuts every description and ends it with "...more", a link that isn't there
+    description = re.sub(r"\s*\.\.\.more$", "…", " ".join(text.text.split())) if text else ""
+    return (int(number.group(1)) if number else None), description
+
+
+def add_details(books: list[Book], delay: float = 1.0) -> int:
+    """Opens the page of each book to fill in copies and description. Returns how many worked."""
+    done = 0
+    for i, book in enumerate(books):
+        if i:
+            time.sleep(delay)
+        soup = get_page(book.url)
+        if soup is None:
+            continue  # the book is still good without them
+        book.copies, book.description = extract_details(soup)
+        done += 1
+    return done
 
 
 def closest_name(wanted: str, available: list[str]) -> Optional[str]:

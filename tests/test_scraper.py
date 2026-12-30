@@ -19,8 +19,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 import main  # noqa: E402
 from src import scraper  # noqa: E402
-from src.export import (best_by_category, check_watchlist, compare, export_csv, export_html, export_json, export_markdown, fit_budget, print_budget,  # noqa: E402
-                        keep_matching, load_previous, load_watchlist, print_changes, print_watchlist, print_report, remove_duplicates, shorten, sort_books)
+from src.export import (almost_gone, best_by_category, check_watchlist, compare, export_csv, export_html, export_json, export_markdown, fit_budget, print_budget,  # noqa: E402
+                        keep_matching, load_previous, load_watchlist, print_almost_gone, print_changes, print_watchlist, print_report, remove_duplicates, shorten, sort_books)
 from src.scraper import Book  # noqa: E402
 
 
@@ -99,6 +99,64 @@ class TestExtraction(unittest.TestCase):
               </ul></li></ul>""", "html.parser")
         categories = scraper.extract_categories(soup, names=["poetry", "Does Not Exist", "MYSTERY"])
         self.assertEqual([name for name, _ in categories], ["Poetry", "Mystery"])
+
+
+def book_page(stock="In stock (3 available)", description="<p>A  sad book. ...more</p>"):
+    heading = f'<div id="product_description"><h2>Product Description</h2></div>{description}' if description else ""
+    return BeautifulSoup(f"""
+        <div class="product_main"><h1>A</h1><p class="instock availability"><i></i>
+          {stock}
+        </p></div>{heading}<table></table>
+        <p class="instock availability">In stock (99 available)</p>""", "html.parser")
+
+
+class TestDetails(unittest.TestCase):
+    def test_copies_and_description(self):
+        # the last "99 available" is from another book listed on the page
+        self.assertEqual(scraper.extract_details(book_page()), (3, "A sad book.…"))
+        self.assertEqual(scraper.extract_details(book_page("Out of stock", "")), (None, ""))
+        self.assertEqual(scraper.extract_details(BeautifulSoup("<p>404</p>", "html.parser")), (None, ""))
+
+    def test_a_page_that_fails_keeps_the_book(self):
+        books = [Book(t, 1.0, 5, True, "C", t) for t in "ab"]
+        with mock.patch.object(scraper, "get_page", side_effect=[None, book_page()]), \
+                mock.patch.object(scraper.time, "sleep") as sleep:
+            self.assertEqual(scraper.add_details(books, delay=2), 1)
+        sleep.assert_called_once_with(2)
+        self.assertEqual([b.copies for b in books], [None, 3])
+
+    def test_files_only_get_the_columns_with_details(self):
+        plain = Book("A", 1.0, 5, True, "C", "a")
+        full = Book("B", 2.0, 4, True, "C", "b", copies=2, description='He said "hi" & left')
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "b.json")
+            export_json([plain], path)
+            self.assertNotIn("copies", load_previous(path)[0])
+            export_json([plain, full], path)
+            self.assertEqual([b["copies"] for b in load_previous(path)], [None, 2])
+            path = os.path.join(folder, "b.csv")
+            export_csv([plain, full], path)
+            with open(path, encoding="utf-8-sig", newline="") as f:
+                self.assertEqual([r["copies"] for r in csv.DictReader(f)], ["", "2"])
+            path = os.path.join(folder, "b.html")
+            export_html([plain, full], path)
+            with open(path, encoding="utf-8") as f:
+                html = f.read()
+            self.assertIn("2 in stock", html)
+            self.assertIn('title="He said &quot;hi&quot; &amp; left"', html)
+
+    def test_almost_gone(self):
+        def copies(title, n, stars=3):
+            return Book(title, 1.0, stars, True, "C", title, copies=n)
+        books = [copies("many", 20), copies("three", 3), copies("one", 1), copies("one, better", 1, 5),
+                 copies("unknown", None)]
+        self.assertEqual([b.title for b in almost_gone(books)], ["one, better", "one", "three"])
+        with redirect_stdout(StringIO()) as out:
+            print_almost_gone(books[-1:])
+        self.assertEqual(out.getvalue(), "")
+        with redirect_stdout(StringIO()) as out:
+            print_almost_gone(books[:1])
+        self.assertIn("none", out.getvalue())
 
 
 class TestClosestName(unittest.TestCase):

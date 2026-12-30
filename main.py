@@ -3,7 +3,7 @@
 import argparse
 import sys
 
-from src.scraper import closest_name, get_categories, scrape_category
+from src.scraper import add_details, closest_name, get_categories, scrape_category
 
 
 def read_args(argv=None) -> argparse.Namespace:
@@ -36,6 +36,9 @@ def read_args(argv=None) -> argparse.Namespace:
     parser.add_argument("--watch", metavar="FILE",
                         help="a text file with books you want, one per line as \"title | top price\": "
                              "at the end, says which ones are at that price or below")
+    parser.add_argument("--details", action="store_true",
+                        help="opens the page of each book kept to get how many copies are left and the "
+                             "description (one more request per book)")
     parser.add_argument("--list-categories", action="store_true",
                         help="prints every category on the site, to use with --category, and stops")
     parser.add_argument("--no-db", action="store_true",
@@ -171,7 +174,8 @@ def main(argv=None) -> int:
 
         print("\n[4/4] Saving the data...")
         from src.export import (compare, export_csv, export_html, export_json, export_markdown, fit_budget,
-                                check_watchlist, keep_matching, load_previous, load_watchlist, print_budget,
+                                check_watchlist, keep_matching, load_previous, load_watchlist,
+                                print_almost_gone, print_budget,
                                 print_changes, print_report, print_watchlist, remove_duplicates, sort_books)
         watch = None
         if args.watch:
@@ -202,6 +206,12 @@ def main(argv=None) -> int:
         if args.limit and len(all_books) > args.limit:
             print(f"      Keeping the first {args.limit} of {len(all_books)} ({args.sort or 'scraped'} order).")
             all_books = all_books[:args.limit]
+        if args.details and all_books:
+            # after the filters, so it doesn't open pages of books that were left out
+            print(f"      Opening the page of {len(all_books)} book(s) for the details...")
+            done = add_details(all_books, args.delay)
+            if done < len(all_books):
+                print(f"      {len(all_books) - done} page(s) didn't open, those books stay without details.")
 
         if args.csv:
             export_csv(all_books, args.csv)
@@ -226,6 +236,8 @@ def main(argv=None) -> int:
             generate_report(conn)
         else:
             print_report(all_books)
+        if args.details:
+            print_almost_gone(all_books)
         if args.budget:
             print_budget(fit_budget(all_books, args.budget), args.budget)
         if watched:

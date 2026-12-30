@@ -44,6 +44,7 @@ python main.py --no-db --sort stars --limit 10                   # only the 10 b
 python main.py --no-db --category Poetry --title love            # only titles with "love" (case doesn't matter)
 python main.py --no-db --budget 50                               # the best rated books in stock that fit in £50
 python main.py --no-db --category Poetry --watch watch.txt     # says which books from your list are at your price
+python main.py --no-db --category Poetry --min-stars 4 --details   # how many copies are left, plus the description
 ```
 
 `--category` uses the name shown in the site's menu (case doesn't matter) and can be repeated. A name with a typo gets a suggestion (`Poetyr` -> did you mean Poetry?). Without it, the scraper takes the first categories in the menu. `python main.py --list-categories` prints all 50 names in columns and stops, so there's no need to open the site to find out if it's "Sci-Fi" or "Science Fiction" (it's the second).
@@ -62,6 +63,8 @@ dune
 ```
 
 The list is checked before the filters, so `--max-price 10` doesn't hide a book you're watching.
+
+The category pages only say "In stock". `--details` opens the page of each book to get how many copies are left and the description, adds both as columns in the CSV and JSON, shows the copies on the gallery cards (the description appears when you hover one) and ends with the books that have 3 copies or less. It's one more request per book, each one waiting the `--delay`, so it runs after the filters and `--limit` and only opens the books you kept. The database doesn't store these two.
 
 Without the database, the report at the end also shows how many books got each star rating, as little bars in the terminal. With more than one category it also names one book to start with in each: the one in stock with the most stars, the cheapest on a tie (*Poetry ★★★★★ £15.42 The Collected Poems of W.B. Yeats*). A category where everything is sold out is left out of that list.
 

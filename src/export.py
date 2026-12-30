@@ -4,7 +4,7 @@ import csv
 import json
 import os
 from collections import defaultdict
-from dataclasses import asdict, fields
+from dataclasses import fields
 from html import escape
 from statistics import mean
 
@@ -52,20 +52,28 @@ def sort_books(books: list[Book], by: str | None) -> list[Book]:
     return sorted(books, key=SORTS[by]) if by else list(books)
 
 
+def _rows(books: list[Book]) -> tuple[list[str], list[dict]]:
+    """Column names and rows for the files, with copies and description only if --details got them."""
+    names = [c.name for c in fields(Book)]
+    if not any(b.copies is not None or b.description for b in books):
+        names = [n for n in names if n not in ("copies", "description")]
+    return names, [{n: getattr(b, n) for n in names} for b in books]
+
+
 def export_csv(books: list[Book], path: str) -> None:
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     # utf-8-sig adds the BOM, otherwise Excel shows the £ broken
     with open(path, "w", newline="", encoding="utf-8-sig") as f:
-        writer = csv.DictWriter(f, fieldnames=[c.name for c in fields(Book)])
+        names, rows = _rows(books)
+        writer = csv.DictWriter(f, fieldnames=names)
         writer.writeheader()
-        for book in books:
-            writer.writerow(asdict(book))
+        writer.writerows(rows)
 
 
 def export_json(books: list[Book], path: str) -> None:
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
-        json.dump([asdict(b) for b in books], f, ensure_ascii=False, indent=2)
+        json.dump(_rows(books)[1], f, ensure_ascii=False, indent=2)
 
 
 def _md_cell(text: str) -> str:
@@ -185,6 +193,25 @@ def print_report(books: list[Book]) -> None:
             print(f"  {i}. {'★'*b.rating} £{b.price:.2f} - {shorten(b.title)}")
 
     print(f"\n{'='*50}")
+
+
+def almost_gone(books: list[Book], few: int = 3) -> list[Book]:
+    """Books with at most `few` copies left, the scarcest first. Needs --details."""
+    return sorted((b for b in books if b.available and b.copies is not None and b.copies <= few),
+                  key=lambda b: (b.copies, *SORTS["stars"](b)))
+
+
+def print_almost_gone(books: list[Book]) -> None:
+    if not any(b.copies is not None for b in books):
+        return
+    scarce = almost_gone(books)
+    print("\n  Almost gone (3 copies or less):")
+    if not scarce:
+        print("  none, every book has more than that.")
+    for b in scarce[:10]:
+        print(f"  {b.copies} left  {'★' * b.rating:<5} £{b.price:>6.2f}  {shorten(b.title)}")
+    if len(scarce) > 10:
+        print(f"  and {len(scarce) - 10} more")
 
 
 def best_by_category(books: list[Book]) -> dict[str, Book]:
@@ -313,9 +340,13 @@ def _card(book: Book) -> str:
     cover = (f'<img src="{escape(book.cover)}" alt="" loading="lazy">' if book.cover
              else '<div class="no-cover">no cover</div>')
     stock = "in stock" if book.available else "out of stock"
+    if book.available and book.copies is not None:
+        stock = f"{book.copies} in stock"
+    # shows up when the mouse stops on the card
+    about = f' title="{escape(shorten(book.description, 300))}"' if book.description else ""
     return (
         f'<a class="card{"" if book.available else " out"}" href="{escape(book.url)}"'
-        f' data-price="{book.price:.2f}" data-stars="{book.rating}">{cover}'
+        f' data-price="{book.price:.2f}" data-stars="{book.rating}"{about}>{cover}'
         f'<span class="title">{escape(book.title)}</span>'
         f'<span class="meta"><b>£{book.price:.2f}</b>'
         f'<span class="stars" aria-label="{book.rating} of 5 stars">{stars}</span></span>'
