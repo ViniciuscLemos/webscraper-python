@@ -44,6 +44,7 @@ python main.py --no-db --sort stars --limit 10                   # only the 10 b
 python main.py --no-db --category Poetry --title love            # only titles with "love" (case doesn't matter)
 python main.py --no-db --budget 50                               # the best rated books in stock that fit in £50
 python main.py --no-db --category Poetry --watch watch.txt     # says which books from your list are at your price
+python main.py --no-db --read read.txt --budget 50             # the same, without the books you've already read
 python main.py --no-db --category Poetry --min-stars 4 --details   # how many copies are left, plus the description
 ```
 
@@ -63,6 +64,8 @@ dune
 ```
 
 The list is checked before the filters, so `--max-price 10` doesn't hide a book you're watching.
+
+`--read` takes a text file with the books you've already read, one title per line, and leaves them out of the files, the report and `--budget`, which otherwise keeps suggesting the same 5-star book you finished last year. The part before a `:` or a `(` is enough, so `Sapiens` covers *Sapiens: A Brief History of Humankind*, but it has to be that whole part: a line with `It` only hides *It*. It doesn't touch `--watch`, since you asked for those by name.
 
 The category pages only say "In stock". `--details` opens the page of each book to get how many copies are left and the description, adds both as columns in the CSV and JSON, shows the copies on the gallery cards (the description appears when you hover one) and ends with the books that have 3 copies or less. It's one more request per book, each one waiting the `--delay`, so it runs after the filters and `--limit` and only opens the books you kept. The database doesn't store these two.
 

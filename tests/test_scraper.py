@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import main  # noqa: E402
 from src import scraper  # noqa: E402
 from src.export import (almost_gone, best_by_category, check_watchlist, compare, export_csv, export_html, export_json, export_markdown, fit_budget, print_budget,  # noqa: E402
-                        keep_matching, load_previous, load_watchlist, print_almost_gone, print_changes, print_watchlist, print_report, remove_duplicates, shorten, sort_books)
+                        keep_matching, leave_out_read, load_previous, load_read, load_watchlist, print_almost_gone, print_changes, print_watchlist, print_report, remove_duplicates, shorten, sort_books)
 from src.scraper import Book  # noqa: E402
 
 
@@ -345,6 +345,17 @@ class TestExport(unittest.TestCase):
             f.write("Dune | 20\nSapiens | cheap\n")
         with self.assertRaisesRegex(ValueError, "line 2: 'cheap'"):
             load_watchlist(path)
+
+    def test_books_already_read_are_left_out(self):
+        path = os.path.join(self.folder.name, "read.txt")
+        with open(path, "w", encoding="utf-8-sig") as f:
+            f.write("# 2026\n\nsapiens\nIT\n  The  Black Maria \nShakespeare's Sonnets\n")
+        titles = ["Sapiens: A Brief History of Humankind", "It", "It's Only the Himalayas", "The Black Maria",
+                  "Shakespeare's Sonnets (Arden)", "Sapiens and Friends", "A Light in the Attic"]
+        books = [Book(t, 20.0, 5, True, "Any", f"https://x/{i}") for i, t in enumerate(titles)]
+        kept = leave_out_read(books, load_read(path))
+        self.assertEqual([b.title for b in kept], ["It's Only the Himalayas", "Sapiens and Friends", "A Light in the Attic"])
+        self.assertEqual(leave_out_read(books, set()), books)
 
     def test_best_pick_in_each_category(self):
         books = [Book("Poem dear", 30.0, 5, True, "Poetry", "https://x/1"),

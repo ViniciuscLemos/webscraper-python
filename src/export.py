@@ -3,6 +3,7 @@
 import csv
 import json
 import os
+import re
 from collections import defaultdict
 from dataclasses import fields
 from html import escape
@@ -279,6 +280,23 @@ def load_watchlist(path: str) -> list[tuple[str, float | None]]:
                 raise ValueError(f"line {number}: '{price}' isn't a price") from None
             watch.append((title, top))
     return watch
+
+
+def load_read(path: str) -> set[str]:
+    """Reads a list of books already read: one title per line, blank lines and # skipped."""
+    with open(path, encoding="utf-8-sig") as f:
+        lines = (" ".join(line.split()) for line in f)
+        return {line.casefold() for line in lines if line and not line.startswith("#")}
+
+
+def leave_out_read(books: list[Book], read: set[str]) -> list[Book]:
+    """The books whose title isn't in the list. "Sapiens" also counts for "Sapiens: A Brief
+    History of Humankind" and "Shakespeare's Sonnets" for the one with (Arden) after it, but a
+    piece from the middle doesn't: having read "It" can't hide half the shop."""
+    def names(title: str) -> set[str]:
+        title = " ".join(title.split()).casefold()
+        return {title, re.split(r"\s*[:(]", title)[0]}
+    return [b for b in books if not names(b.title) & read]
 
 
 def check_watchlist(watch: list[tuple[str, float | None]],

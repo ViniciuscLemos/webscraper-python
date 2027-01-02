@@ -36,6 +36,9 @@ def read_args(argv=None) -> argparse.Namespace:
     parser.add_argument("--watch", metavar="FILE",
                         help="a text file with books you want, one per line as \"title | top price\": "
                              "at the end, says which ones are at that price or below")
+    parser.add_argument("--read", metavar="FILE",
+                        help="a text file with the books you've already read, one title per line: "
+                             "they're left out of everything else")
     parser.add_argument("--details", action="store_true",
                         help="opens the page of each book kept to get how many copies are left and the "
                              "description (one more request per book)")
@@ -174,7 +177,8 @@ def main(argv=None) -> int:
 
         print("\n[4/4] Saving the data...")
         from src.export import (compare, export_csv, export_html, export_json, export_markdown, fit_budget,
-                                check_watchlist, keep_matching, load_previous, load_watchlist,
+                                check_watchlist, keep_matching, leave_out_read, load_previous,
+                                load_read, load_watchlist,
                                 print_almost_gone, print_budget,
                                 print_changes, print_report, print_watchlist, remove_duplicates, sort_books)
         watch = None
@@ -183,6 +187,12 @@ def main(argv=None) -> int:
                 watch = load_watchlist(args.watch)
             except (ValueError, OSError) as error:
                 print(f"      Couldn't read the watch list {args.watch}: {error}")
+        read = set()
+        if args.read:
+            try:
+                read = load_read(args.read)
+            except (ValueError, OSError) as error:
+                print(f"      Couldn't read the list of read books {args.read}: {error}")
         previous = None
         if args.compare:
             # read before the exports, since --json may be about to write over this same file
@@ -196,6 +206,10 @@ def main(argv=None) -> int:
         all_books = remove_duplicates(all_books)
         # checked before the filters, a book you're watching shouldn't vanish because of --max-price
         watched = check_watchlist(watch, all_books) if watch else None
+        if read:
+            before = len(all_books)
+            all_books = leave_out_read(all_books, read)
+            print(f"      {before - len(all_books)} book(s) you've already read left out.")
         if (args.max_price is not None or args.min_price is not None or args.min_stars
                 or args.in_stock or args.title):
             before = len(all_books)
